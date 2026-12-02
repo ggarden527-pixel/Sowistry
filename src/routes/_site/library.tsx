@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { Droplets, Plus, Search, Sun, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -6,12 +7,22 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/app/bits";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { LIBRARY, LOCATIONS, filterLibraryPlants, getLibraryPlantCare, searchLibraryPlants, type LibraryCategory, type LibraryPlant, type WaterNeed } from "@/lib/data";
+import {
+  LOCATIONS,
+  filterLibraryPlants,
+  getLibraryPlantCare,
+  searchLibraryPlants,
+  type CatalogVerification,
+  type LibraryCategory,
+  type LibraryPlant,
+  type WaterNeed,
+} from "@/lib/data";
 import { getToday, toISO } from "@/lib/dates";
 import { useAuth } from "@/lib/auth/context";
 import { useGarden } from "@/lib/garden-store";
 import { SUNLIGHT_LEVELS } from "@/lib/inventory";
 import { plantImage } from "@/lib/plant-images";
+import { PLANT_CATALOG_QUERY_KEY, plantCatalogRepo } from "@/lib/repo";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_site/library")({
@@ -28,7 +39,6 @@ export const Route = createFileRoute("/_site/library")({
 });
 
 const CATEGORIES: ("All" | LibraryCategory)[] = ["All", "Vegetables", "Herbs", "Fruits", "Houseplants", "Flowers"];
-const SEASONS = [...new Set(LIBRARY.map((plant) => plant.season))].sort();
 const SUNLIGHT_OPTIONS = SUNLIGHT_LEVELS;
 
 const difficultyStyle = {
@@ -37,10 +47,44 @@ const difficultyStyle = {
   Expert: "bg-destructive-soft text-destructive",
 };
 
+function VerificationNote({ verification }: { verification?: CatalogVerification }) {
+  if (!verification) {
+    return <p className="mt-2 text-xs text-muted-foreground">Verification status unavailable.</p>;
+  }
+  const sourceUrl = (() => {
+    if (!verification.sourceUrl) return null;
+    try {
+      const url = new URL(verification.sourceUrl);
+      return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+    } catch {
+      return null;
+    }
+  })();
+  return (
+    <p className="mt-2 text-xs text-muted-foreground">
+      {verification.status === "verified" ? "Verified" : verification.status === "disputed" ? "Disputed" : "Unverified"}
+      {verification.notes ? ` — ${verification.notes}` : ""}
+      {sourceUrl && (
+        <>
+          {" · "}
+          <a href={sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            {verification.sourceTitle ?? verification.publisher ?? "Source"}
+          </a>
+        </>
+      )}
+    </p>
+  );
+}
+
 function LibraryPage() {
   const { addPlant, ready } = useGarden();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { data: libraryPlants = [], isLoading: catalogLoading, error: catalogError, refetch } = useQuery({
+    queryKey: PLANT_CATALOG_QUERY_KEY,
+    queryFn: () => plantCatalogRepo.listPublished(),
+    staleTime: 5 * 60 * 1000,
+  });
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>("All");
   const [q, setQ] = useState("");
   const [environment, setEnvironment] = useState<"All" | "Indoor" | "Outdoor">("All");
@@ -57,12 +101,13 @@ function LibraryPage() {
   const [waterDays, setWaterDays] = useState(7);
   const [fertilizeDays, setFertilizeDays] = useState(30);
 
-  const suggestions = useMemo(() => searchLibraryPlants(q).slice(0, 6), [q]);
+  const seasons = useMemo(() => [...new Set(libraryPlants.map((plant) => plant.season).filter(Boolean))].sort(), [libraryPlants]);
+  const suggestions = useMemo(() => searchLibraryPlants(q, libraryPlants).slice(0, 6), [q, libraryPlants]);
   const activeFilters = cat !== "All" || environment !== "All" || difficulty !== "All" || sunlight !== "All" ||
     waterNeed !== "All" || season !== "All" || edible !== "All" || flowering !== "All";
 
   const list = useMemo(() => {
-    const matches = filterLibraryPlants(searchLibraryPlants(q), {
+    const matches = filterLibraryPlants(searchLibraryPlants(q, libraryPlants), {
       category: cat,
       environment,
       difficulty,
@@ -82,7 +127,7 @@ function LibraryPage() {
       if (sort === "outdoor") return Number(b.environment?.includes("Outdoor")) - Number(a.environment?.includes("Outdoor"));
       return a.name.localeCompare(b.name);
     });
-  }, [cat, q, difficulty, environment, sunlight, waterNeed, season, edible, flowering, sort]);
+  }, [cat, q, difficulty, environment, sunlight, waterNeed, season, edible, flowering, sort, libraryPlants]);
 
   const addFromLibrary = (p: LibraryPlant) => {
     if (!user) {
@@ -120,7 +165,7 @@ function LibraryPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Plant Library" subtitle="Find the right plants for your space — and add them to your garden in one tap." />
+      <PageHeader title="Plant Library" subtitle="Explore shared plant records, practical care details, and estimates you can personalize for your garden." />
 
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -187,7 +232,7 @@ function LibraryPage() {
         </select>
         <select aria-label="Growing season" value={season} onChange={(e) => setSeason(e.target.value)} className="h-9 rounded-lg border border-border bg-card px-3 text-xs font-semibold">
           <option value="All">All seasons</option>
-          {SEASONS.map((value) => <option key={value}>{value}</option>)}
+          {seasons.map((value) => <option key={value}>{value}</option>)}
         </select>
         <select aria-label="Edible plants" value={edible} onChange={(e) => setEdible(e.target.value as typeof edible)} className="h-9 rounded-lg border border-border bg-card px-3 text-xs font-semibold">
           <option value="All">Edible: any</option><option>Yes</option><option>No</option>
@@ -219,9 +264,24 @@ function LibraryPage() {
         )}
       </div>
 
-      {list.length === 0 && <p className="py-16 text-center text-sm text-muted-foreground">No plants match that search.</p>}
+      {catalogLoading && <p role="status" className="py-16 text-center text-sm text-muted-foreground">Loading plant records…</p>}
+      {!catalogLoading && catalogError && (
+        <div role="alert" className="surface flex flex-col items-center gap-3 p-8 text-center">
+          <p className="text-sm text-muted-foreground">
+            The plant catalog couldn’t be loaded. {catalogError instanceof Error ? catalogError.message : "Please try again."}
+          </p>
+          <button type="button" onClick={() => void refetch()} className="rounded-lg bg-secondary px-4 py-2 text-sm font-semibold text-primary">
+            Try again
+          </button>
+        </div>
+      )}
+      {!catalogLoading && !catalogError && list.length === 0 && (
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          {libraryPlants.length ? "No plants match those search and filter choices." : "No published plant records are available yet."}
+        </p>
+      )}
 
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      {!catalogLoading && !catalogError && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {list.map((p) => (
           <article key={p.id} className="surface group flex flex-col overflow-hidden transition-shadow hover:shadow-lift">
             <div className="relative aspect-[4/3] overflow-hidden bg-muted">
@@ -239,9 +299,7 @@ function LibraryPage() {
                 <span className="inline-flex items-center gap-1 rounded-md bg-background px-2 py-1 font-medium text-foreground"><Sun className="h-3.5 w-3.5 text-sun" /> {p.sunlight}</span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-background px-2 py-1 font-medium text-foreground"><Droplets className="h-3.5 w-3.5 text-water" /> {p.waterNeed} water</span>
                 <span className="rounded-md bg-background px-2 py-1 font-medium text-foreground">{p.season}</span>
-                <span className="rounded-md bg-background px-2 py-1 font-medium text-foreground">
-                  {p.fertilizeEveryDays <= 21 ? "Regular feeding" : p.fertilizeEveryDays <= 45 ? "Occasional feeding" : "Minimal feeding"}
-                </span>
+                <span className="rounded-md bg-background px-2 py-1 font-medium text-muted-foreground">Feeding schedule unverified</span>
               </div>
               <button type="button" onClick={() => setSelected(p)} className="mt-4 text-left text-sm font-semibold text-primary underline-offset-4 hover:underline">
                 View details
@@ -256,12 +314,15 @@ function LibraryPage() {
             </div>
           </article>
         ))}
-      </div>
+      </div>}
 
       <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-3xl">
           {selected && (() => {
             const care = getLibraryPlantCare(selected);
+            const taxonomyVerification = selected.verifications?.find((entry) => entry.subject === "taxonomy");
+            const careVerification = selected.verifications?.find((entry) => entry.subject === "care");
+            const imageVerification = selected.verifications?.find((entry) => entry.subject === "image_attribution");
             return (
               <>
                 <DialogHeader>
@@ -274,6 +335,8 @@ function LibraryPage() {
                     <p className="text-sm leading-relaxed text-muted-foreground">{care.introduction}</p>
                     <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                       <span className="rounded-lg bg-secondary px-3 py-2"><strong>Family:</strong> {selected.family ?? "Not specified"}</span>
+                      {selected.genus && <span className="rounded-lg bg-secondary px-3 py-2"><strong>Genus:</strong> {selected.genus}</span>}
+                      {selected.specificEpithet && <span className="rounded-lg bg-secondary px-3 py-2"><strong>Specific epithet:</strong> {selected.specificEpithet}</span>}
                       <span className="rounded-lg bg-secondary px-3 py-2"><strong>Plant type:</strong> {selected.plantType ?? "Not specified"}</span>
                       <span className="rounded-lg bg-secondary px-3 py-2"><strong>Difficulty:</strong> {selected.difficulty}</span>
                       <span className="rounded-lg bg-secondary px-3 py-2"><strong>Mature size:</strong> {selected.matureSize ?? "Not specified"}</span>
@@ -285,56 +348,116 @@ function LibraryPage() {
                       <p className="mt-3 text-xs text-muted-foreground">Also known as: {selected.alternateNames.join(", ")}</p>
                     )}
                     <p className="mt-3 rounded-lg border border-border p-3 text-xs text-muted-foreground">
-                      Care notes are general guidance, not a fixed schedule. Species-specific source verification is not yet attached to this entry.
+                      Current care fields are imported summary guidance. Reminder intervals are estimates, not verified schedules.
                     </p>
+                    <VerificationNote verification={taxonomyVerification} />
+                    {selected.imageAttribution && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Image: {selected.imageAttribution.credit ?? selected.imageAttribution.origin ?? "Attribution unavailable"}
+                        {selected.imageAttribution.license ? ` · ${selected.imageAttribution.license}` : ""}
+                      </p>
+                    )}
+                    <VerificationNote verification={imageVerification} />
                   </div>
                 </div>
 
                 <Accordion type="multiple" defaultValue={["watering"]} className="mt-2 rounded-xl border border-border px-4">
-                  <AccordionItem value="watering">
-                    <AccordionTrigger className="font-display font-semibold text-primary">Watering</AccordionTrigger>
-                    <AccordionContent>
-                      <p className="text-sm leading-relaxed text-muted-foreground">{care.watering}</p>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Reminder starting point: every {selected.waterEveryDays} days. Check the soil first and customize the reminder for your pot, weather and growing conditions.
-                      </p>
-                    </AccordionContent>
-                  </AccordionItem>
-                  <AccordionItem value="sunlight">
-                    <AccordionTrigger className="font-display font-semibold text-primary">Sunlight</AccordionTrigger>
-                    <AccordionContent><p className="text-sm leading-relaxed text-muted-foreground">{care.sunlight}</p></AccordionContent>
-                  </AccordionItem>
-                  <AccordionItem value="soil">
-                    <AccordionTrigger className="font-display font-semibold text-primary">Soil and fertilizing</AccordionTrigger>
-                    <AccordionContent className="space-y-3">
-                      <p className="text-sm leading-relaxed text-muted-foreground"><strong>Soil:</strong> {care.soil}</p>
-                      <p className="text-sm leading-relaxed text-muted-foreground"><strong>Fertilizing:</strong> {care.fertilizing}</p>
-                    </AccordionContent>
-                  </AccordionItem>
-                  <AccordionItem value="climate">
-                    <AccordionTrigger className="font-display font-semibold text-primary">Temperature and humidity</AccordionTrigger>
-                    <AccordionContent>
-                      <p className="text-sm leading-relaxed text-muted-foreground">{care.temperature} {care.humidity}</p>
-                    </AccordionContent>
-                  </AccordionItem>
-                  <AccordionItem value="maintenance">
-                    <AccordionTrigger className="font-display font-semibold text-primary">Growth and maintenance</AccordionTrigger>
-                    <AccordionContent><p className="text-sm leading-relaxed text-muted-foreground">{care.maintenance}</p></AccordionContent>
-                  </AccordionItem>
-                  <AccordionItem value="problems">
-                    <AccordionTrigger className="font-display font-semibold text-primary">Common problems</AccordionTrigger>
-                    <AccordionContent>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {care.problems.map((problem) => (
-                          <div key={problem.symptom} className="rounded-lg bg-background p-3">
-                            <p className="text-sm font-semibold">{problem.symptom}</p>
-                            <p className="mt-1 text-xs text-muted-foreground"><strong>Likely cause:</strong> {problem.likelyCause}</p>
-                            <p className="mt-1 text-xs text-muted-foreground"><strong>Solution:</strong> {problem.solution}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
+                  {care.watering && (
+                    <AccordionItem value="watering">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Watering</AccordionTrigger>
+                      <AccordionContent>
+                        <p className="text-sm leading-relaxed text-muted-foreground">{care.watering}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Personal reminder default: every {selected.waterEveryDays} days. This is unverified and is not a universal schedule.
+                        </p>
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {care.sunlight && (
+                    <AccordionItem value="sunlight">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Sunlight</AccordionTrigger>
+                      <AccordionContent>
+                        <p className="text-sm leading-relaxed text-muted-foreground">{care.sunlight}</p>
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {(care.soil || care.fertilizing) && (
+                    <AccordionItem value="soil">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Soil and fertilizing</AccordionTrigger>
+                      <AccordionContent className="space-y-3">
+                        {care.soil && <p className="text-sm leading-relaxed text-muted-foreground"><strong>Soil:</strong> {care.soil}</p>}
+                        {care.fertilizing && <p className="text-sm leading-relaxed text-muted-foreground"><strong>Fertilizing:</strong> {care.fertilizing}</p>}
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {!care.fertilizing && (
+                    <AccordionItem value="fertilizing">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Fertilizing</AccordionTrigger>
+                      <AccordionContent>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          No plant-specific fertilizer recommendation is stored. The {selected.fertilizeEveryDays}-day value is an unverified personal reminder default, not a feeding recommendation.
+                        </p>
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {(care.temperature || care.humidity) && (
+                    <AccordionItem value="climate">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Temperature and humidity</AccordionTrigger>
+                      <AccordionContent className="space-y-2">
+                        {care.temperature && <p className="text-sm leading-relaxed text-muted-foreground">{care.temperature}</p>}
+                        {care.humidity && <p className="text-sm leading-relaxed text-muted-foreground">{care.humidity}</p>}
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {care.seasonal && (
+                    <AccordionItem value="seasonal">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Seasonal care</AccordionTrigger>
+                      <AccordionContent>
+                        <p className="text-sm leading-relaxed text-muted-foreground">{care.seasonal}</p>
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {care.maintenance && (
+                    <AccordionItem value="maintenance">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Growth and maintenance</AccordionTrigger>
+                      <AccordionContent>
+                        <p className="text-sm leading-relaxed text-muted-foreground">{care.maintenance}</p>
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {care.propagation && (
+                    <AccordionItem value="propagation">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Propagation</AccordionTrigger>
+                      <AccordionContent>
+                        <p className="text-sm leading-relaxed text-muted-foreground">{care.propagation}</p>
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
+                  {care.problems && care.problems.length > 0 && (
+                    <AccordionItem value="problems">
+                      <AccordionTrigger className="font-display font-semibold text-primary">Common problems</AccordionTrigger>
+                      <AccordionContent>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {care.problems.map((problem) => (
+                            <div key={problem.symptom} className="rounded-lg bg-background p-3">
+                              <p className="text-sm font-semibold">{problem.symptom}</p>
+                              <p className="mt-1 text-xs text-muted-foreground"><strong>Likely cause:</strong> {problem.likelyCause}</p>
+                              <p className="mt-1 text-xs text-muted-foreground"><strong>Solution:</strong> {problem.solution}</p>
+                            </div>
+                          ))}
+                        </div>
+                        <VerificationNote verification={careVerification} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  )}
                 </Accordion>
 
                 <div className="flex justify-end">

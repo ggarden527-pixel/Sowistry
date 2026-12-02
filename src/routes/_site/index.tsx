@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BellRing,
@@ -18,8 +19,9 @@ import {
 import heroImage from "@/assets/home/hero-garden.jpg";
 import { NewsletterForm } from "@/components/site/NewsletterForm";
 import { Button } from "@/components/ui/button";
-import { GUIDES, LIBRARY } from "@/lib/data";
+import { GUIDES } from "@/lib/data";
 import { plantImage } from "@/lib/plant-images";
+import { PLANT_CATALOG_QUERY_KEY, plantCatalogRepo } from "@/lib/repo";
 import { cropsForMonth, SEASONAL_ADVICE } from "@/lib/seasonal";
 
 const SITE = "https://sowistry.lovable.app";
@@ -90,7 +92,14 @@ function HomePage() {
   const season = SEASONAL_ADVICE[month]!;
   const crops = cropsForMonth(month);
   const featured = GUIDES.slice(0, 3);
-  const popular = LIBRARY.filter((p) => ["tomato", "basil", "monstera", "strawberry"].includes(p.imageKey));
+  const { data: libraryPlants = [], isError: catalogError } = useQuery({
+    queryKey: PLANT_CATALOG_QUERY_KEY,
+    queryFn: () => plantCatalogRepo.listPublished(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const popular = libraryPlants.filter((plant) =>
+    ["tomato", "basil", "monstera", "strawberry"].includes(plant.imageKey),
+  );
 
   return (
     <>
@@ -291,6 +300,7 @@ function HomePage() {
               </Link>
             ))}
           </div>
+          {catalogError && <p role="status" className="mt-4 text-center text-sm text-muted-foreground">Featured plants are temporarily unavailable.</p>}
           <div className="mt-10 text-center">
             <Button asChild variant="outline" size="lg" className="bg-card">
               <Link to="/library">Browse the Plant Library <ArrowRight /></Link>

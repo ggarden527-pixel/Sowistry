@@ -1,6 +1,7 @@
 import type { Plant } from "../inventory";
+import { findLibraryPlant, LIBRARY } from "../data";
 import type { Task } from "../tasks";
-import type { GardenRepository, GardenSnapshot, NewsletterRepository, PlannerBed, Profile } from "./types";
+import type { GardenRepository, GardenSnapshot, NewsletterRepository, PlantCatalogRepository, PlannerBed, Profile } from "./types";
 
 const gardenKey = (userId: string) => `sowistry:garden:${userId}`;
 const bedKey = (userId: string) => `sowistry:bed:${userId}`;
@@ -59,4 +60,9 @@ export const localGardenRepo: GardenRepository = {
 
 export const localNewsletterRepo: NewsletterRepository = {
   subscribe: async () => "unavailable",
+};
+
+export const localPlantCatalogRepo: PlantCatalogRepository = {
+  listPublished: async () => LIBRARY,
+  getPublished: async (id) => findLibraryPlant(id) ?? null,
 };

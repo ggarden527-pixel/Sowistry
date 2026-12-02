@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
-import { findLibraryPlantForGarden } from "@/lib/data";
 
 import type { Health, Plant, Sunlight } from "../inventory";
 import type { Task, TaskType } from "../tasks";
@@ -37,23 +36,70 @@ export const plantToRow = (userId: string, p: Plant): Insert<"plants"> => ({
   health: p.health,
 });
 
-const rowToPlant = (r: Row<"plants">): Plant => {
-  const libraryPlantId = r.catalog_id ?? findLibraryPlantForGarden(r.name, r.species)?.id;
-  return {
-    id: r.id,
-    ...(libraryPlantId ? { libraryPlantId } : {}),
-    name: r.name,
-    species: r.species,
-    imageKey: r.image_key,
-    location: r.location,
-    lastWatered: r.last_watered,
-    waterEveryDays: r.water_every_days,
-    sunlight: r.sunlight as Sunlight,
-    lastFertilized: r.last_fertilized,
-    fertilizeEveryDays: r.fertilize_every_days,
-    health: r.health as Health,
-  };
-};
+const rowToPlant = (r: Row<"plants">): Plant => ({
+  id: r.id,
+  ...(r.catalog_id ? { libraryPlantId: r.catalog_id } : {}),
+  name: r.name,
+  species: r.species,
+  imageKey: r.image_key,
+  location: r.location,
+  lastWatered: r.last_watered,
+  waterEveryDays: r.water_every_days,
+  sunlight: r.sunlight as Sunlight,
+  lastFertilized: r.last_fertilized,
+  fertilizeEveryDays: r.fertilize_every_days,
+  health: r.health as Health,
+});
+
+async function linkConfidentCatalogMatches(
+  client: Db,
+  userId: string,
+  plants: Row<"plants">[],
+): Promise<Row<"plants">[]> {
+  const unlinked = plants.filter((plant) => !plant.catalog_id && plant.species.trim());
+  if (!unlinked.length) return plants;
+
+  const { data: catalog, error } = await client
+    .from("plant_catalog")
+    .select("id,scientific_name")
+    .eq("publication_status", "published")
+    .in("scientific_name", unlinked.map((plant) => plant.species.trim()));
+  if (error) throw error;
+
+  const matches = new Map<string, string[]>();
+  for (const entry of catalog) {
+    const key = entry.scientific_name.trim().toLocaleLowerCase();
+    matches.set(key, [...(matches.get(key) ?? []), entry.id]);
+  }
+  const links = unlinked.flatMap((plant) => {
+    const key = plant.species.trim().toLocaleLowerCase();
+    const candidates = matches.get(key) ?? [];
+    const catalogId = candidates.length === 1 ? candidates[0] : undefined;
+    return catalogId ? [{ plant, catalogId }] : [];
+  });
+  if (!links.length) return plants;
+
+  const linkedById = new Map<string, string>();
+  await Promise.all(
+    links.map(async ({ plant, catalogId }) => {
+      const { data, error: updateError } = await client
+        .from("plants")
+        .update({ catalog_id: catalogId })
+        .eq("user_id", userId)
+        .eq("id", plant.id)
+        .is("catalog_id", null)
+        .select("catalog_id")
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (data?.catalog_id === catalogId) linkedById.set(plant.id, catalogId);
+    }),
+  );
+  return plants.map((plant) =>
+    !plant.catalog_id && linkedById.has(plant.id) && linkedById.get(plant.id)
+      ? { ...plant, catalog_id: linkedById.get(plant.id) ?? null }
+      : plant,
+  );
+}
 
 export const taskToRow = (userId: string, t: Task): Insert<"tasks"> => ({
   user_id: userId,
@@ -147,8 +193,9 @@ export function createSupabaseGardenRepo(client: Db): GardenRepository {
       if (plantsRes.error) throw plantsRes.error;
       if (tasksRes.error) throw tasksRes.error;
 
+      const storedPlants = await linkConfidentCatalogMatches(client, userId, plantsRes.data ?? []);
       const snapshot: GardenSnapshot = {
-        plants: (plantsRes.data ?? []).map(rowToPlant),
+        plants: storedPlants.map(rowToPlant),
         tasks: (tasksRes.data ?? []).map(rowToTask),
         profile: profileRes.data ? rowToProfile(profileRes.data) : null,
       };

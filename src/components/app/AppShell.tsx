@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -27,9 +28,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { auth } from "@/lib/auth";
 import { useAuth } from "@/lib/auth/context";
-import { GUIDES, LIBRARY } from "@/lib/data";
+import { GUIDES, searchLibraryPlants } from "@/lib/data";
 import { getToday, relativeDayLabel, daysFrom } from "@/lib/dates";
 import { useGarden } from "@/lib/garden-store";
+import { PLANT_CATALOG_QUERY_KEY, plantCatalogRepo } from "@/lib/repo";
 import { groupTasks } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -183,6 +185,11 @@ function GlobalSearch() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [focused, setFocused] = useState(false);
+  const { data: libraryPlants = [] } = useQuery({
+    queryKey: PLANT_CATALOG_QUERY_KEY,
+    queryFn: () => plantCatalogRepo.listPublished(),
+    staleTime: 5 * 60 * 1000,
+  });
 
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -192,9 +199,9 @@ function GlobalSearch() {
       .filter((p) => p.name.toLowerCase().includes(needle) || p.species.toLowerCase().includes(needle))
       .slice(0, 3)
       .forEach((p) => out.push({ label: p.name, sub: "My Garden", go: () => navigate({ to: "/garden", search: { q: p.name } }) }));
-    LIBRARY.filter((l) => l.name.toLowerCase().includes(needle))
+    searchLibraryPlants(needle, libraryPlants)
       .slice(0, 2)
-      .forEach((l) => out.push({ label: l.name, sub: "Plant Library", go: () => navigate({ to: "/library" }) }));
+      .forEach((plant) => out.push({ label: plant.name, sub: plant.latin, go: () => navigate({ to: "/library" }) }));
     GUIDES.filter((g) => g.title.toLowerCase().includes(needle))
       .slice(0, 2)
       .forEach((g) => out.push({ label: g.title, sub: "Plant Guide", go: () => navigate({ to: "/guides" }) }));
@@ -202,7 +209,7 @@ function GlobalSearch() {
       out.push({ label: t.title, sub: "Gardening Tool", go: () => navigate({ to: t.to }) }),
     );
     return out.slice(0, 7);
-  }, [q, plants, navigate]);
+  }, [q, plants, libraryPlants, navigate]);
 
   return (
     <form

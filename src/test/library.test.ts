@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterLibraryPlants, findLibraryPlant, searchLibraryPlants } from "@/lib/data";
+import { filterLibraryPlants, findLibraryPlant, getLibraryPlantCare, searchLibraryPlants } from "@/lib/data";
 
 describe("central plant library", () => {
   it("searches common names, scientific names and alternate names", () => {
@@ -8,6 +8,7 @@ describe("central plant library", () => {
     expect(searchLibraryPlants("Ocimum").map((plant) => plant.id)).toContain("l4");
     expect(searchLibraryPlants("devil").map((plant) => plant.id)).toContain("l11");
     expect(searchLibraryPlants("Ficus lyrata").map((plant) => plant.id)).toContain("l9");
+    expect(searchLibraryPlants("Fragaria").map((plant) => plant.id)).toContain("l7");
   });
 
   it("returns the same library record for library and garden selection", () => {
@@ -26,5 +27,17 @@ describe("central plant library", () => {
     );
 
     expect(filtered.map((plant) => plant.id)).toEqual(["l10", "l11"]);
+  });
+
+  it("does not invent plant-specific care for fields absent from the catalog record", () => {
+    const plant = findLibraryPlant("l10");
+    if (!plant) throw new Error("Snake Plant catalog record is missing.");
+    const care = getLibraryPlantCare(plant);
+
+    expect(care.watering).toBe(plant?.wateringSummary);
+    expect(care.soil).toBeUndefined();
+    expect(care.fertilizing).toBeUndefined();
+    expect(care.temperature).toBeUndefined();
+    expect(care.problems).toBeUndefined();
   });
 });

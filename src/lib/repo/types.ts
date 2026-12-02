@@ -1,4 +1,5 @@
 import type { Plant } from "../inventory";
+import type { LibraryPlant } from "../data";
 import type { Task } from "../tasks";
 
 export interface Profile {
@@ -41,4 +42,9 @@ export interface GardenRepository {
 export interface NewsletterRepository {
   /** "unavailable" means sign-ups can't be stored yet (no database connected). */
   subscribe(email: string): Promise<"subscribed" | "unavailable">;
+}
+
+export interface PlantCatalogRepository {
+  listPublished(): Promise<LibraryPlant[]>;
+  getPublished(id: string): Promise<LibraryPlant | null>;
 }

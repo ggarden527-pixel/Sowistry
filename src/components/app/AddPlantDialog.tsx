@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { getToday, toISO } from "@/lib/dates";
 import { useGarden } from "@/lib/garden-store";
 import { HEALTH_LEVELS, SUNLIGHT_LEVELS, type Health, type Sunlight } from "@/lib/inventory";
 import { plantImage, plantImageKeys } from "@/lib/plant-images";
+import { PLANT_CATALOG_QUERY_KEY, plantCatalogRepo } from "@/lib/repo";
 import { cn } from "@/lib/utils";
 
 const empty = {
@@ -28,8 +30,15 @@ const empty = {
 export function AddPlantDialog() {
   const { addPlantOpen, setAddPlantOpen, addPlant } = useGarden();
   const [form, setForm] = useState(empty);
+  const { data: catalogPlants = [], error: catalogError } = useQuery({
+    queryKey: PLANT_CATALOG_QUERY_KEY,
+    queryFn: () => plantCatalogRepo.listPublished(),
+    staleTime: 5 * 60 * 1000,
+    enabled: addPlantOpen,
+  });
   const set = <K extends keyof typeof empty>(k: K, v: (typeof empty)[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const suggestions = useMemo(() => searchLibraryPlants(form.name).slice(0, 6), [form.name]);
+
+  const suggestions = useMemo(() => searchLibraryPlants(form.name, catalogPlants).slice(0, 6), [form.name, catalogPlants]);
 
   const selectLibraryPlant = (plant: LibraryPlant) => {
     setForm((current) => ({
@@ -74,6 +83,11 @@ export function AddPlantDialog() {
           <DialogDescription>Choose a library plant or add your own. You can adjust the reminder estimates before saving.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
+          {catalogError && (
+            <p role="alert" className="rounded-lg bg-destructive-soft p-3 text-sm text-destructive">
+              Plant suggestions are unavailable. {catalogError instanceof Error ? catalogError.message : "Please try again later."}
+            </p>
+          )}
           <div>
             <Label className="mb-2 block">Photo</Label>
             <div className="grid grid-cols-6 gap-2">

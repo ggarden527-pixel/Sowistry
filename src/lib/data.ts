@@ -87,11 +87,37 @@ export function seedTasks(): Task[] {
 
 export type LibraryCategory = "Vegetables" | "Herbs" | "Fruits" | "Houseplants" | "Flowers";
 export type WaterNeed = "Low" | "Moderate" | "High";
+export type CatalogVerificationStatus = "unverified" | "verified" | "disputed";
+
+export interface CatalogVerification {
+  subject: "taxonomy" | "care" | "image_attribution";
+  status: CatalogVerificationStatus;
+  sourceTitle?: string;
+  sourceUrl?: string;
+  publisher?: string;
+  notes?: string;
+}
+
+export interface LibraryPlantCare {
+  introduction?: string;
+  watering?: string;
+  soil?: string;
+  sunlight?: string;
+  fertilizing?: string;
+  temperature?: string;
+  humidity?: string;
+  seasonal?: string;
+  maintenance?: string;
+  propagation?: string;
+  problems?: { symptom: string; likelyCause: string; solution: string }[];
+}
 
 export interface LibraryPlant {
   id: string;
   name: string;
   latin: string;
+  genus?: string;
+  specificEpithet?: string;
   alternateNames?: string[];
   family?: string;
   nativeRegion?: string;
@@ -114,16 +140,15 @@ export interface LibraryPlant {
   flowering: boolean;
   season: string;
   blurb: string;
-  care?: {
-    introduction: string;
-    watering: string;
-    soil: string;
-    sunlight: string;
-    fertilizing: string;
-    temperature: string;
-    humidity: string;
-    maintenance: string;
-    problems: { symptom: string; likelyCause: string; solution: string }[];
+  care?: LibraryPlantCare;
+  verifications?: CatalogVerification[];
+  imageAttribution?: {
+    origin?: string;
+    credit?: string;
+    sourceUrl?: string;
+    license?: string;
+    verificationStatus?: string;
+    notes?: string;
   };
 }
 
@@ -146,7 +171,7 @@ export function searchLibraryPlants(query: string, plants: LibraryPlant[] = LIBR
   const needle = query.trim().toLowerCase();
   if (!needle) return plants;
   return plants.filter((plant) =>
-    [plant.name, plant.latin, plant.family ?? "", plant.growthHabit ?? "", ...(plant.alternateNames ?? [])]
+    [plant.name, plant.latin, plant.genus ?? "", plant.specificEpithet ?? "", plant.family ?? "", plant.growthHabit ?? "", ...(plant.alternateNames ?? [])]
       .some((value) => value.toLowerCase().includes(needle)),
   );
 }
@@ -189,36 +214,13 @@ export function findLibraryPlantForGarden(name: string, species: string): Librar
     LIBRARY.find((plant) => plant.name.toLocaleLowerCase() === normalizedName);
 }
 
-export function getLibraryPlantCare(plant: LibraryPlant): NonNullable<LibraryPlant["care"]> {
-  if (plant.care) return plant.care;
-
-  const waterAdvice =
-    plant.waterNeed === "Low"
-      ? "Allow the suitable upper part of the growing medium to dry between waterings."
-      : plant.waterNeed === "High"
-        ? "Check often and keep the root zone evenly moist, but never waterlogged."
-        : "Check the growing medium and water when the suitable upper layer starts to dry.";
+export function getLibraryPlantCare(plant: LibraryPlant): LibraryPlantCare {
+  const care = plant.care ?? {};
   return {
-    introduction: plant.blurb,
-    watering:
-      `${plant.wateringSummary} ${waterAdvice} Check soil rather than relying on a calendar: pot size, drainage, temperature, humidity, light, rainfall and season all change how quickly it dries. Soggy mix with yellowing or limp growth can indicate overwatering; persistently dry mix with drooping can indicate underwatering. The ${plant.waterEveryDays}-day reminder is only a personal starting estimate, not a horticultural rule. Reduce watering in cool or dormant periods; containers usually dry faster than in-ground soil.`,
-    soil:
-      "Use a clean growing medium suited to the plant and provide drainage appropriate to its growing environment. Avoid waterlogging. A species-specific pH range has not been verified for this entry.",
-    sunlight:
-      `${plant.sunlight} describes the preferred light, not every condition the plant can tolerate. ${plant.sunlightSummary} Watch for stretched or weak growth in too little light and bleaching or scorch after sudden intense exposure.`,
-    fertilizing:
-      `The ${plant.fertilizeEveryDays}-day setting is a reminder default, not a verified universal feeding schedule. Feed only when appropriate for the growing medium and active growth; reduce or pause during dormancy and follow the fertilizer label. Species-specific deficiency signs have not been verified for this entry.`,
-    temperature:
-      "Protect the plant from conditions outside its locally suitable growing range. Exact preferred temperature and humidity ranges have not been verified for this entry.",
-    humidity:
-      "Adapt humidity care to the growing environment; an exact humidity target has not been verified for this entry.",
-    maintenance:
-      `Growth habit: ${plant.growthHabit ?? "not specified"}. Mature size: ${plant.matureSize ?? "not specified"}. Check local growing guidance for species-specific pruning, propagation, repotting and harvest timing.`,
-    problems: [
-      { symptom: "Yellowing leaves", likelyCause: "Overwatering, underwatering, poor drainage or nutrient imbalance", solution: "Check soil moisture and roots, improve drainage, and correct watering before changing fertilizer." },
-      { symptom: "Brown leaf tips", likelyCause: "Low humidity, inconsistent watering or excess soluble salts", solution: "Stabilize watering and humidity; avoid repeated fertilizer use beyond plant needs." },
-      { symptom: "Persistent wilting or soft roots", likelyCause: "Root damage or prolonged waterlogging", solution: "Check drainage and roots; remove clearly damaged tissue with clean tools and correct the moisture conditions." },
-    ],
+    ...care,
+    introduction: care.introduction ?? plant.blurb,
+    watering: care.watering ?? plant.wateringSummary,
+    sunlight: care.sunlight ?? plant.sunlightSummary,
   };
 }
 

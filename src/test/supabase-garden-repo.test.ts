@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Database } from "@/integrations/supabase/types";
 import type { Plant } from "@/lib/inventory";
+import { createSupabasePlantCatalogRepo } from "@/lib/repo/plant-catalog";
 import { createSupabaseGardenRepo, createSupabaseNewsletterRepo } from "@/lib/repo/supabase";
 import type { Task } from "@/lib/tasks";
 
@@ -60,6 +61,13 @@ function createTestClient(tables: Record<string, unknown[]> = {}, status = 200) 
         headers: { "content-type": "application/json" },
       });
     }
+    if (method === "PATCH") {
+      const body = JSON.parse(String(init?.body)) as { catalog_id: string };
+      return new Response(JSON.stringify({ catalog_id: body.catalog_id }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
     return new Response(null, { status: 201 });
   };
   const client = createClient<Database>("https://example.supabase.co", "test-publishable-key", {
@@ -96,6 +104,27 @@ describe("Supabase garden repository", () => {
     expect(write?.body).toEqual([customRow]);
   });
 
+  it("links legacy plants by exact scientific name without changing personal care settings", async () => {
+    const legacyRow = { ...basilRow, catalog_id: null, water_every_days: 5, fertilize_every_days: 42 };
+    const { client, requests } = createTestClient({
+      plants: [legacyRow],
+      plant_catalog: [{ id: "l4", scientific_name: "Ocimum basilicum" }],
+    });
+
+    const garden = await createSupabaseGardenRepo(client).load("user-1");
+
+    expect(garden.plants[0]).toMatchObject({
+      libraryPlantId: "l4",
+      waterEveryDays: 5,
+      fertilizeEveryDays: 42,
+    });
+    const backfill = requests.find((request) => request.method === "PATCH");
+    expect(backfill?.body).toEqual({ catalog_id: "l4" });
+    expect(backfill?.url.searchParams.get("user_id")).toBe("eq.user-1");
+    expect(backfill?.url.searchParams.get("id")).toBe("eq.plant-1");
+    expect(backfill?.url.searchParams.get("catalog_id")).toBe("is.null");
+  });
+
   it("saves one plant as a single-row upsert, leaving the user's other plants alone", async () => {
     const { client, requests } = createTestClient();
     await createSupabaseGardenRepo(client).savePlants("user-1", [basil]);
@@ -104,6 +133,85 @@ describe("Supabase garden repository", () => {
     expect(requests[0]?.method).toBe("POST");
     expect(requests[0]?.url.searchParams.get("on_conflict")).toBe("user_id,id");
     expect(requests[0]?.body).toEqual([basilRow]);
+  });
+
+  describe("Supabase plant catalog repository", () => {
+    it("loads the published catalog with source verification and care records", async () => {
+      const { client, requests } = createTestClient({
+        plant_catalog: [{
+          id: "l4",
+          common_name: "Sweet Basil",
+          scientific_name: "Ocimum basilicum",
+          taxonomy: { genus: "Ocimum", specific_epithet: "basilicum", family: "Lamiaceae", alternate_names: ["Basil"] },
+          care: {
+            sunlight: "Full Sun",
+            sunlight_summary: "Sunny site.",
+            water_need: "Moderate",
+            watering_summary: "Check soil moisture first.",
+            water_reminder_days: 2,
+            fertilize_reminder_days: 21,
+            season: "Summer",
+            blurb: "An aromatic herb.",
+          },
+          traits: { category: "Herbs", difficulty: "Easy", plant_type: "Annual", edible: true, flowering: true },
+          image_key: "basil",
+          image_attribution: { origin: "ai_generated", verification_status: "unverified" },
+          publication_status: "published",
+          created_at: "2026-12-02T00:00:00Z",
+          updated_at: "2026-12-02T00:00:00Z",
+        }],
+        catalog_sources: [{
+          id: "l4:import",
+          catalog_id: "l4",
+          title: "Existing Sowistry plant library",
+          url: null,
+          publisher: "Sowistry",
+          source_kind: "internal_import",
+          notes: "Not externally verified.",
+          accessed_at: null,
+          created_at: "2026-12-02T00:00:00Z",
+          updated_at: "2026-12-02T00:00:00Z",
+        }],
+        catalog_verifications: [{
+          id: "l4:care",
+          catalog_id: "l4",
+          subject: "care",
+          content_snapshot: {},
+          status: "unverified",
+          source_id: "l4:import",
+          reviewer: null,
+          verified_at: null,
+          notes: "Imported; no external horticultural citation.",
+          created_at: "2026-12-02T00:00:00Z",
+          updated_at: "2026-12-02T00:00:00Z",
+        }],
+      });
+
+      const [plant] = await createSupabasePlantCatalogRepo(client).listPublished();
+
+      expect(plant).toMatchObject({
+        id: "l4",
+        name: "Sweet Basil",
+        genus: "Ocimum",
+        specificEpithet: "basilicum",
+        waterEveryDays: 2,
+        verifications: [{
+          subject: "care",
+          status: "unverified",
+          sourceTitle: "Existing Sowistry plant library",
+        }],
+        care: {
+          watering: "Check soil moisture first.",
+          sunlight: "Full Sun",
+        },
+      });
+      expect(plant?.care?.soil).toBeUndefined();
+      expect(requests.map((request) => request.url.pathname)).toEqual([
+        "/rest/v1/plant_catalog",
+        "/rest/v1/catalog_sources",
+        "/rest/v1/catalog_verifications",
+      ]);
+    });
   });
 
   it("deletes exactly one plant belonging to that user", async () => {
