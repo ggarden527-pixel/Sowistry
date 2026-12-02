@@ -20,6 +20,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -34,15 +35,16 @@ export type Database = {
       }
       planner_beds: {
         Row: {
-          cells: Json
+          cells: NonNullable<Json>
           cols: number
           created_at: string
           rows: number
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          cells?: Json
+          cells?: NonNullable<Json>
           cols: number
           created_at?: string
           rows: number
@@ -50,7 +52,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          cells?: Json
+          cells?: NonNullable<Json>
           cols?: number
           created_at?: string
           rows?: number
@@ -76,6 +78,7 @@ export type Database = {
           user_id: string
           water_every_days: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fertilize_every_days: number
@@ -124,6 +127,7 @@ export type Database = {
           weekly_digest: boolean
           zone: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -166,6 +170,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
