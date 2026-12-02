@@ -14,6 +14,112 @@ export type Database = {
   }
   public: {
     Tables: {
+      catalog_sources: {
+        Row: {
+          accessed_at: string | null
+          catalog_id: string
+          created_at: string
+          id: string
+          notes: string
+          publisher: string | null
+          source_kind: string
+          title: string
+          updated_at: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accessed_at?: string | null
+          catalog_id: string
+          created_at?: string
+          id: string
+          notes?: string
+          publisher?: string | null
+          source_kind?: string
+          title: string
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          accessed_at?: string | null
+          catalog_id?: string
+          created_at?: string
+          id?: string
+          notes?: string
+          publisher?: string | null
+          source_kind?: string
+          title?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_sources_catalog_id_fkey"
+            columns: ["catalog_id"]
+            isOneToOne: false
+            referencedRelation: "plant_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      catalog_verifications: {
+        Row: {
+          catalog_id: string
+          content_snapshot: NonNullable<Json>
+          created_at: string
+          id: string
+          notes: string
+          reviewer: string | null
+          source_id: string | null
+          status: string
+          subject: string
+          updated_at: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          catalog_id: string
+          content_snapshot: NonNullable<Json>
+          created_at?: string
+          id: string
+          notes?: string
+          reviewer?: string | null
+          source_id?: string | null
+          status?: string
+          subject: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Update: {
+          catalog_id?: string
+          content_snapshot?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          notes?: string
+          reviewer?: string | null
+          source_id?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_verifications_catalog_id_fkey"
+            columns: ["catalog_id"]
+            isOneToOne: false
+            referencedRelation: "plant_catalog"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalog_verifications_catalog_id_source_id_fkey"
+            columns: ["catalog_id", "source_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_sources"
+            referencedColumns: ["catalog_id", "id"]
+          },
+        ]
+      }
       newsletter_subscribers: {
         Row: {
           created_at: string
@@ -61,8 +167,52 @@ export type Database = {
         }
         Relationships: []
       }
+      plant_catalog: {
+        Row: {
+          care: NonNullable<Json>
+          common_name: string
+          created_at: string
+          id: string
+          image_attribution: NonNullable<Json>
+          image_key: string
+          publication_status: string
+          scientific_name: string
+          taxonomy: NonNullable<Json>
+          traits: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          care?: NonNullable<Json>
+          common_name: string
+          created_at?: string
+          id: string
+          image_attribution?: NonNullable<Json>
+          image_key?: string
+          publication_status?: string
+          scientific_name: string
+          taxonomy?: NonNullable<Json>
+          traits?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          care?: NonNullable<Json>
+          common_name?: string
+          created_at?: string
+          id?: string
+          image_attribution?: NonNullable<Json>
+          image_key?: string
+          publication_status?: string
+          scientific_name?: string
+          taxonomy?: NonNullable<Json>
+          traits?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       plants: {
         Row: {
+          catalog_id: string | null
           created_at: string
           fertilize_every_days: number
           health: string
@@ -80,6 +230,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          catalog_id?: string | null
           created_at?: string
           fertilize_every_days: number
           health: string
@@ -96,6 +247,7 @@ export type Database = {
           water_every_days: number
         }
         Update: {
+          catalog_id?: string | null
           created_at?: string
           fertilize_every_days?: number
           health?: string
@@ -111,7 +263,15 @@ export type Database = {
           user_id?: string
           water_every_days?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "plants_catalog_id_fkey"
+            columns: ["catalog_id"]
+            isOneToOne: false
+            referencedRelation: "plant_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -199,15 +359,46 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -334,6 +525,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+    },
   },
 } as const
