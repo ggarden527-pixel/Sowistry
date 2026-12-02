@@ -1,9 +1,9 @@
 # Sowistry roadmap
 
 ## Persistent plant catalog
-- [ ] Add taxonomy, care, image attribution, sources and verification records; seed the existing 12 stable IDs
-- [ ] Add nullable catalog links without changing personal plants or schedules
-- [ ] Verify public published-only reads and admin-only writes; test storage round trips
+- [x] Add taxonomy, care, image attribution, sources and verification records; seed the existing 12 stable IDs
+- [x] Add nullable catalog links without changing personal plants or schedules
+- [x] Verify public published-only reads and admin-only writes; test storage round trips
 
 ## Public site + private dashboard
 - [x] Public homepage at / (hero, tools, featured guides, seasonal advice, newsletter, footer)

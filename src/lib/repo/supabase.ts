@@ -24,6 +24,7 @@ type Insert<T extends keyof Database["public"]["Tables"]> =
 export const plantToRow = (userId: string, p: Plant): Insert<"plants"> => ({
   user_id: userId,
   id: p.id,
+  catalog_id: p.libraryPlantId ?? null,
   name: p.name,
   species: p.species,
   image_key: p.imageKey,
@@ -37,10 +38,10 @@ export const plantToRow = (userId: string, p: Plant): Insert<"plants"> => ({
 });
 
 const rowToPlant = (r: Row<"plants">): Plant => {
-  const libraryPlant = findLibraryPlantForGarden(r.name, r.species);
+  const libraryPlantId = r.catalog_id ?? findLibraryPlantForGarden(r.name, r.species)?.id;
   return {
     id: r.id,
-    ...(libraryPlant ? { libraryPlantId: libraryPlant.id } : {}),
+    ...(libraryPlantId ? { libraryPlantId } : {}),
     name: r.name,
     species: r.species,
     imageKey: r.image_key,

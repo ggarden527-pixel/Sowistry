@@ -24,6 +24,7 @@ const basil: Plant = {
 const basilRow = {
   user_id: "user-1",
   id: "plant-1",
+  catalog_id: "l4",
   name: "Basil",
   species: "Ocimum basilicum",
   image_key: "basil",
@@ -78,6 +79,21 @@ describe("Supabase garden repository", () => {
     expect(paths).toEqual(
       expect.arrayContaining(["/rest/v1/profiles?eq.user-1", "/rest/v1/plants?eq.user-1", "/rest/v1/tasks?eq.user-1"]),
     );
+  });
+
+  it("keeps custom user plants without a catalog link intact", async () => {
+    const { libraryPlantId: _, ...basilWithoutCatalog } = basil;
+    const customPlant: Plant = { ...basilWithoutCatalog, id: "custom-1", name: "Grandma's Heirloom", species: "Unknown cultivar" };
+    const customRow = { ...basilRow, id: "custom-1", catalog_id: null, name: "Grandma's Heirloom", species: "Unknown cultivar" };
+    const { client, requests } = createTestClient({ plants: [customRow] });
+    const repo = createSupabaseGardenRepo(client);
+
+    const loaded = await repo.load("user-1");
+    expect(loaded.plants).toEqual([customPlant]);
+
+    await repo.savePlants("user-1", [customPlant]);
+    const write = requests.find((r) => r.method === "POST");
+    expect(write?.body).toEqual([customRow]);
   });
 
   it("saves one plant as a single-row upsert, leaving the user's other plants alone", async () => {
