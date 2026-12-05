@@ -55,7 +55,8 @@ describe("central plant library", () => {
       waterNeed: "Low",
     });
 
-    expect(filtered.map((plant) => plant.id)).toEqual(["l10", "l11"]);
+    expect(filtered.map((plant) => plant.id)).toEqual(expect.arrayContaining(["l10", "l11", "l54", "l58", "l59"]));
+    expect(filtered.every((plant) => plant.category === "Houseplants" && plant.waterNeed === "Low")).toBe(true);
   });
 
   it("does not invent plant-specific care for fields absent from the catalog record", () => {
@@ -68,6 +69,32 @@ describe("central plant library", () => {
     expect(care.fertilizing).toBeUndefined();
     expect(care.temperature).toBeUndefined();
     expect(care.problems).toBeUndefined();
+  });
+
+  it("contains 72 total records after adding 60 core plants without replacing the original 12", () => {
+    expect(LIBRARY).toHaveLength(72);
+    expect(new Set(LIBRARY.map((plant) => plant.id)).size).toBe(72);
+    expect(LIBRARY.slice(0, 12).map((plant) => plant.id)).toEqual(
+      Array.from({ length: 12 }, (_, index) => `l${index + 1}`),
+    );
+    expect(LIBRARY.slice(12).map((plant) => plant.id)).toEqual(
+      Array.from({ length: 60 }, (_, index) => `l${index + 13}`),
+    );
+  });
+
+  it("keeps every new plant's taxonomy, care and image attribution unverified", () => {
+    const additions = LIBRARY.filter((plant) => Number(plant.id.slice(1)) >= 13);
+    expect(additions).toHaveLength(60);
+    for (const plant of additions) {
+      expect(plant.verifications?.map((entry) => entry.subject).sort()).toEqual([
+        "care",
+        "image_attribution",
+        "taxonomy",
+      ]);
+      expect(plant.verifications?.every((entry) => entry.status === "unverified")).toBe(true);
+      expect(plant.imageAttribution?.verificationStatus).toBe("unverified");
+      expect(plant.imageKey).toBe("");
+    }
   });
 
   it("uses a neutral image placeholder instead of an unrelated plant image", () => {

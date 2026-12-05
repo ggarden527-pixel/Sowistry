@@ -1,4 +1,5 @@
 import { offsetISO } from "./dates";
+import { LIBRARY_ADDITIONS } from "./library-expansion";
 import type { Plant, Sunlight } from "./inventory";
 import type { Task } from "./tasks";
 
@@ -328,7 +329,7 @@ export interface LibraryPlant {
   };
 }
 
-export const LIBRARY: LibraryPlant[] = [
+const BASE_LIBRARY: LibraryPlant[] = [
   {
     id: "l1",
     name: "Cherry Tomato",
@@ -663,6 +664,8 @@ export const LIBRARY: LibraryPlant[] = [
     blurb: "Cheerful companion plant that helps deter pests around vegetables.",
   },
 ];
+
+export const LIBRARY: LibraryPlant[] = [...BASE_LIBRARY, ...LIBRARY_ADDITIONS];
 
 export function searchLibraryPlants(
   query: string,
