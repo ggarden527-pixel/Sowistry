@@ -5,7 +5,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/app/bits";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { GUIDES, type Guide } from "@/lib/data";
-import { plantImage } from "@/lib/plant-images";
+import { handlePlantImageError, plantImage } from "@/lib/plant-images";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_site/guides/")({
@@ -52,7 +52,7 @@ function GuidesPage() {
       {featured && (
         <button type="button" onClick={() => setOpen(featured)} className="surface group mb-6 grid w-full overflow-hidden text-left transition-shadow hover:shadow-lift md:grid-cols-[1.1fr_1fr]">
           <div className="aspect-[16/10] overflow-hidden bg-muted md:aspect-auto">
-            <img src={plantImage(featured.imageKey)} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <img src={plantImage(featured.imageKey)} onError={handlePlantImageError} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
           </div>
           <div className="flex flex-col justify-center p-6 md:p-10">
             <p className="eyebrow text-leaf">Featured · {featured.category}</p>
@@ -70,7 +70,7 @@ function GuidesPage() {
         {rest.map((g) => (
           <button key={g.id} type="button" onClick={() => setOpen(g)} className="surface group flex flex-col overflow-hidden text-left transition-shadow hover:shadow-lift">
             <div className="aspect-[16/10] overflow-hidden bg-muted">
-              <img src={plantImage(g.imageKey)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <img src={plantImage(g.imageKey)} onError={handlePlantImageError} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
             </div>
             <div className="flex flex-1 flex-col p-5">
               <p className="eyebrow">{g.category}</p>
@@ -86,7 +86,7 @@ function GuidesPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl p-0 sm:max-w-2xl">
           {open && (
             <>
-              <img src={plantImage(open.imageKey)} alt="" className="aspect-[16/7] w-full object-cover" />
+              <img src={plantImage(open.imageKey)} onError={handlePlantImageError} alt="" className="aspect-[16/7] w-full object-cover" />
               <div className="p-6 sm:p-8">
                 <p className="eyebrow text-leaf">{open.category} · {open.readMins} min read</p>
                 <DialogTitle className="mt-2 font-display text-3xl font-semibold text-primary">{open.title}</DialogTitle>

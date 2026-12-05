@@ -2,7 +2,7 @@ import { Sun } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { sunStrength, type Health, type Sunlight } from "@/lib/inventory";
-import { plantImage } from "@/lib/plant-images";
+import { handlePlantImageError, plantImage } from "@/lib/plant-images";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
@@ -21,7 +21,7 @@ export function PlantThumb({ imageKey, size = "md", className }: { imageKey: str
   const dims = { sm: "h-9 w-9", md: "h-12 w-12", lg: "h-14 w-14" }[size];
   return (
     <div className={cn("shrink-0 overflow-hidden rounded-xl border border-border bg-muted", dims, className)}>
-      <img src={plantImage(imageKey)} alt="" loading="lazy" width={816} height={816} className="h-full w-full object-cover" />
+      <img src={plantImage(imageKey)} onError={handlePlantImageError} alt="" loading="lazy" width={816} height={816} className="h-full w-full object-cover" />
     </div>
   );
 }

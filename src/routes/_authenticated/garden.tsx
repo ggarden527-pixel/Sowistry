@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getToday } from "@/lib/dates";
 import { useGarden } from "@/lib/garden-store";
 import { needsWater } from "@/lib/inventory";
-import { plantImage } from "@/lib/plant-images";
+import { handlePlantImageError, plantImage } from "@/lib/plant-images";
 
 export const Route = createFileRoute("/_authenticated/garden")({
   staticData: { sitemap: false },
@@ -52,7 +52,7 @@ function GardenPage() {
           <div key={s.loc} className="surface flex items-center gap-3 p-4">
             <div className="flex shrink-0 -space-x-3">
               {s.list.slice(0, 3).map((p) => (
-                <img key={p.id} src={plantImage(p.imageKey)} alt="" loading="lazy" className="h-10 w-10 rounded-full border-2 border-card object-cover" />
+                <img key={p.id} src={plantImage(p.imageKey)} onError={handlePlantImageError} alt="" loading="lazy" className="h-10 w-10 rounded-full border-2 border-card object-cover" />
               ))}
             </div>
             <div className="min-w-0">

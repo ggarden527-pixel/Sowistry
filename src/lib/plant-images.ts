@@ -10,6 +10,7 @@ import pepper from "@/assets/plants/pepper.jpg";
 import lettuce from "@/assets/plants/lettuce.jpg";
 import marigold from "@/assets/plants/marigold.jpg";
 import pothos from "@/assets/plants/pothos.jpg";
+import placeholder from "@/assets/plants/plant-placeholder.svg";
 
 export const plantImages = {
   monstera,
@@ -28,4 +29,9 @@ export const plantImages = {
 
 export type PlantImageKey = keyof typeof plantImages;
 export const plantImageKeys = Object.keys(plantImages) as PlantImageKey[];
-export const plantImage = (key: string) => plantImages[key as PlantImageKey] ?? plantImages.monstera;
+export const plantImage = (key: string) => plantImages[key as PlantImageKey] ?? placeholder;
+
+export function handlePlantImageError(event: { currentTarget: HTMLImageElement }) {
+  event.currentTarget.onerror = null;
+  event.currentTarget.src = placeholder;
+}

@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, Clock } from "lucide-react";
 
 import { GUIDES } from "@/lib/data";
-import { plantImage } from "@/lib/plant-images";
+import { handlePlantImageError, plantImage } from "@/lib/plant-images";
 
 const SITE = "https://sowistry.lovable.app";
 
@@ -46,7 +46,7 @@ function GuidePage() {
       <Link to="/guides" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary">
         <ArrowLeft className="h-4 w-4" /> All plant guides
       </Link>
-      <img src={plantImage(g.imageKey)} alt="" width={816} height={816} className="mt-6 aspect-[16/8] w-full rounded-2xl object-cover" />
+      <img src={plantImage(g.imageKey)} onError={handlePlantImageError} alt="" width={816} height={816} className="mt-6 aspect-[16/8] w-full rounded-2xl object-cover" />
       <p className="eyebrow mt-8 text-leaf">{g.category}</p>
       <h1 className="mt-2 font-display text-4xl font-semibold leading-tight">{g.title}</h1>
       <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Clock className="h-4 w-4" /> {g.readMins} min read</p>

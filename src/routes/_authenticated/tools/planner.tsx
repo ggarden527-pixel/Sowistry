@@ -8,7 +8,7 @@ import { NumberField } from "@/components/app/ToolLayout";
 import { Button } from "@/components/ui/button";
 import { PLANNER_CROPS, companionReport, companionStatus, plannerTotals } from "@/lib/calculators";
 import { useAuth } from "@/lib/auth/context";
-import { plantImage } from "@/lib/plant-images";
+import { handlePlantImageError, plantImage } from "@/lib/plant-images";
 import { gardenRepo } from "@/lib/repo";
 import { cn } from "@/lib/utils";
 
@@ -136,7 +136,7 @@ function PlannerPage() {
                   brush === c.key ? "border-leaf bg-secondary" : "border-border hover:bg-background",
                 )}
               >
-                <img src={plantImage(c.key)} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                <img src={plantImage(c.key)} onError={handlePlantImageError} alt="" className="h-9 w-9 rounded-lg object-cover" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-primary">{c.name}</span>
                   <span className="block text-[0.6875rem] text-muted-foreground">{c.perSquare} per square</span>
@@ -184,7 +184,7 @@ function PlannerPage() {
                     v ? "bg-card" : "bg-primary-foreground/10 hover:bg-primary-foreground/20",
                   )}
                 >
-                  {v && <img src={plantImage(v)} alt="" draggable={false} className="h-full w-full object-cover" />}
+                  {v && <img src={plantImage(v)} onError={handlePlantImageError} alt="" draggable={false} className="h-full w-full object-cover" />}
                 </button>
               ))}
             </div>

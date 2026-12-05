@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { filterLibraryPlants, findLibraryPlant, getLibraryPlantCare, searchLibraryPlants } from "@/lib/data";
+import {
+  filterLibraryPlants,
+  findLibraryPlant,
+  getLibraryPlantCare,
+  LIBRARY,
+  searchLibraryPlants,
+} from "@/lib/data";
+import { handlePlantImageError, plantImage } from "@/lib/plant-images";
 
 describe("central plant library", () => {
   it("searches common names, scientific names and alternate names", () => {
@@ -9,6 +16,27 @@ describe("central plant library", () => {
     expect(searchLibraryPlants("devil").map((plant) => plant.id)).toContain("l11");
     expect(searchLibraryPlants("Ficus lyrata").map((plant) => plant.id)).toContain("l9");
     expect(searchLibraryPlants("Fragaria").map((plant) => plant.id)).toContain("l7");
+  });
+
+  it("searches structured taxonomic options and their synonyms", () => {
+    const plant = LIBRARY.find((entry) => entry.id === "l7");
+    if (!plant) throw new Error("Alpine Strawberry catalog record is missing.");
+    const withTaxonomy = [
+      {
+        ...plant,
+        taxonomicOptions: [
+          {
+            rank: "cultivar" as const,
+            name: "Fragaria vesca 'Alexandria'",
+            synonyms: ["Alexandria strawberry"],
+          },
+        ],
+      },
+    ];
+
+    expect(
+      searchLibraryPlants("Alexandria strawberry", withTaxonomy).map((entry) => entry.id),
+    ).toEqual(["l7"]);
   });
 
   it("returns the same library record for library and garden selection", () => {
@@ -21,10 +49,11 @@ describe("central plant library", () => {
   });
 
   it("combines category, environment and care filters", () => {
-    const filtered = filterLibraryPlants(
-      searchLibraryPlants(""),
-      { category: "Houseplants", environment: "Indoor", waterNeed: "Low" },
-    );
+    const filtered = filterLibraryPlants(searchLibraryPlants(""), {
+      category: "Houseplants",
+      environment: "Indoor",
+      waterNeed: "Low",
+    });
 
     expect(filtered.map((plant) => plant.id)).toEqual(["l10", "l11"]);
   });
@@ -39,5 +68,19 @@ describe("central plant library", () => {
     expect(care.fertilizing).toBeUndefined();
     expect(care.temperature).toBeUndefined();
     expect(care.problems).toBeUndefined();
+  });
+
+  it("uses a neutral image placeholder instead of an unrelated plant image", () => {
+    expect(plantImage("unknown-catalog-key")).not.toBe(plantImage("monstera"));
+  });
+
+  it("replaces a failed plant image with the neutral placeholder", () => {
+    const image = document.createElement("img");
+    image.src = "/missing-plant.jpg";
+
+    handlePlantImageError({ currentTarget: image });
+
+    expect(image.src).toBe(new URL(plantImage("unknown-catalog-key"), window.location.href).href);
+    expect(image.onerror).toBeNull();
   });
 });

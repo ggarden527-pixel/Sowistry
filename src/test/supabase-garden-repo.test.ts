@@ -55,7 +55,9 @@ function createTestClient(tables: Record<string, unknown[]> = {}, status = 200) 
     }
     if (method === "GET") {
       const rows = tables[url.pathname.replace("/rest/v1/", "")] ?? [];
-      const single = (init?.headers as Record<string, string> | undefined)?.["Accept"] === "application/vnd.pgrst.object+json";
+      const single =
+        (init?.headers as Record<string, string> | undefined)?.["Accept"] ===
+        "application/vnd.pgrst.object+json";
       return new Response(JSON.stringify(single ? (rows[0] ?? null) : rows), {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -83,16 +85,34 @@ describe("Supabase garden repository", () => {
     const garden = await createSupabaseGardenRepo(client).load("user-1");
 
     expect(garden.plants).toEqual([basil]);
-    const paths = requests.map((r) => `${r.url.pathname}?${r.url.searchParams.get("user_id") ?? r.url.searchParams.get("id")}`);
+    const paths = requests.map(
+      (r) =>
+        `${r.url.pathname}?${r.url.searchParams.get("user_id") ?? r.url.searchParams.get("id")}`,
+    );
     expect(paths).toEqual(
-      expect.arrayContaining(["/rest/v1/profiles?eq.user-1", "/rest/v1/plants?eq.user-1", "/rest/v1/tasks?eq.user-1"]),
+      expect.arrayContaining([
+        "/rest/v1/profiles?eq.user-1",
+        "/rest/v1/plants?eq.user-1",
+        "/rest/v1/tasks?eq.user-1",
+      ]),
     );
   });
 
   it("keeps custom user plants without a catalog link intact", async () => {
     const { libraryPlantId: _, ...basilWithoutCatalog } = basil;
-    const customPlant: Plant = { ...basilWithoutCatalog, id: "custom-1", name: "Grandma's Heirloom", species: "Unknown cultivar" };
-    const customRow = { ...basilRow, id: "custom-1", catalog_id: null, name: "Grandma's Heirloom", species: "Unknown cultivar" };
+    const customPlant: Plant = {
+      ...basilWithoutCatalog,
+      id: "custom-1",
+      name: "Grandma's Heirloom",
+      species: "Unknown cultivar",
+    };
+    const customRow = {
+      ...basilRow,
+      id: "custom-1",
+      catalog_id: null,
+      name: "Grandma's Heirloom",
+      species: "Unknown cultivar",
+    };
     const { client, requests } = createTestClient({ plants: [customRow] });
     const repo = createSupabaseGardenRepo(client);
 
@@ -105,7 +125,12 @@ describe("Supabase garden repository", () => {
   });
 
   it("links legacy plants by exact scientific name without changing personal care settings", async () => {
-    const legacyRow = { ...basilRow, catalog_id: null, water_every_days: 5, fertilize_every_days: 42 };
+    const legacyRow = {
+      ...basilRow,
+      catalog_id: null,
+      water_every_days: 5,
+      fertilize_every_days: 42,
+    };
     const { client, requests } = createTestClient({
       plants: [legacyRow],
       plant_catalog: [{ id: "l4", scientific_name: "Ocimum basilicum" }],
@@ -138,53 +163,80 @@ describe("Supabase garden repository", () => {
   describe("Supabase plant catalog repository", () => {
     it("loads the published catalog with source verification and care records", async () => {
       const { client, requests } = createTestClient({
-        plant_catalog: [{
-          id: "l4",
-          common_name: "Sweet Basil",
-          scientific_name: "Ocimum basilicum",
-          taxonomy: { genus: "Ocimum", specific_epithet: "basilicum", family: "Lamiaceae", alternate_names: ["Basil"] },
-          care: {
-            sunlight: "Full Sun",
-            sunlight_summary: "Sunny site.",
-            water_need: "Moderate",
-            watering_summary: "Check soil moisture first.",
-            water_reminder_days: 2,
-            fertilize_reminder_days: 21,
-            season: "Summer",
-            blurb: "An aromatic herb.",
+        plant_catalog: [
+          {
+            id: "l4",
+            common_name: "Sweet Basil",
+            scientific_name: "Ocimum basilicum",
+            taxonomy: {
+              genus: "Ocimum",
+              specific_epithet: "basilicum",
+              family: "Lamiaceae",
+              alternate_names: ["Basil"],
+              taxonomic_options: [
+                {
+                  id: "l4:variety",
+                  rank: "botanical_variety",
+                  name: "Ocimum basilicum var. minimum",
+                  parent_id: "l4",
+                  synonyms: ["Greek basil"],
+                  external_identifiers: { gbif: "123" },
+                },
+              ],
+            },
+            care: {
+              sunlight: "Full Sun",
+              sunlight_summary: "Sunny site.",
+              water_need: "Moderate",
+              watering_summary: "Check soil moisture first.",
+              water_reminder_days: 2,
+              fertilize_reminder_days: 21,
+              season: "Summer",
+              blurb: "An aromatic herb.",
+            },
+            traits: {
+              category: "Herbs",
+              difficulty: "Easy",
+              plant_type: "Annual",
+              edible: true,
+              flowering: true,
+            },
+            image_key: "basil",
+            image_attribution: { origin: "ai_generated", verification_status: "unverified" },
+            publication_status: "published",
+            created_at: "2026-12-02T00:00:00Z",
+            updated_at: "2026-12-02T00:00:00Z",
           },
-          traits: { category: "Herbs", difficulty: "Easy", plant_type: "Annual", edible: true, flowering: true },
-          image_key: "basil",
-          image_attribution: { origin: "ai_generated", verification_status: "unverified" },
-          publication_status: "published",
-          created_at: "2026-12-02T00:00:00Z",
-          updated_at: "2026-12-02T00:00:00Z",
-        }],
-        catalog_sources: [{
-          id: "l4:import",
-          catalog_id: "l4",
-          title: "Existing Sowistry plant library",
-          url: null,
-          publisher: "Sowistry",
-          source_kind: "internal_import",
-          notes: "Not externally verified.",
-          accessed_at: null,
-          created_at: "2026-12-02T00:00:00Z",
-          updated_at: "2026-12-02T00:00:00Z",
-        }],
-        catalog_verifications: [{
-          id: "l4:care",
-          catalog_id: "l4",
-          subject: "care",
-          content_snapshot: {},
-          status: "unverified",
-          source_id: "l4:import",
-          reviewer: null,
-          verified_at: null,
-          notes: "Imported; no external horticultural citation.",
-          created_at: "2026-12-02T00:00:00Z",
-          updated_at: "2026-12-02T00:00:00Z",
-        }],
+        ],
+        catalog_sources: [
+          {
+            id: "l4:import",
+            catalog_id: "l4",
+            title: "Existing Sowistry plant library",
+            url: null,
+            publisher: "Sowistry",
+            source_kind: "internal_import",
+            notes: "Not externally verified.",
+            accessed_at: null,
+            created_at: "2026-12-02T00:00:00Z",
+            updated_at: "2026-12-02T00:00:00Z",
+          },
+        ],
+        catalog_verifications: [
+          {
+            id: "l4:care",
+            catalog_id: "l4",
+            subject: "care",
+            content_snapshot: {},
+            status: "unverified",
+            source_id: "l4:import",
+            reviewer: "Data team",
+            verified_at: "2026-12-01T00:00:00Z",
+            notes: "Imported; no external horticultural citation.",
+            created_at: "2026-12-02T00:00:00Z",
+            updated_at: "2026-12-02T00:00:00Z",
+          },
+        ],
       });
 
       const [plant] = await createSupabasePlantCatalogRepo(client).listPublished();
@@ -194,12 +246,35 @@ describe("Supabase garden repository", () => {
         name: "Sweet Basil",
         genus: "Ocimum",
         specificEpithet: "basilicum",
+        taxonomicOptions: [
+          {
+            rank: "botanical_variety",
+            name: "Ocimum basilicum var. minimum",
+            id: "l4:variety",
+            parentId: "l4",
+            synonyms: ["Greek basil"],
+            externalIdentifiers: { gbif: "123" },
+          },
+        ],
         waterEveryDays: 2,
-        verifications: [{
-          subject: "care",
-          status: "unverified",
-          sourceTitle: "Existing Sowistry plant library",
-        }],
+        sources: [
+          {
+            id: "l4:import",
+            title: "Existing Sowistry plant library",
+            kind: "internal_import",
+            publisher: "Sowistry",
+            notes: "Not externally verified.",
+          },
+        ],
+        verifications: [
+          {
+            subject: "care",
+            status: "unverified",
+            sourceTitle: "Existing Sowistry plant library",
+            reviewer: "Data team",
+            verifiedAt: "2026-12-01T00:00:00Z",
+          },
+        ],
         care: {
           watering: "Check soil moisture first.",
           sunlight: "Full Sun",
@@ -211,6 +286,42 @@ describe("Supabase garden repository", () => {
         "/rest/v1/catalog_sources",
         "/rest/v1/catalog_verifications",
       ]);
+    });
+
+    it("loads published plants when optional care data and reminder estimates are absent", async () => {
+      const { client } = createTestClient({
+        plant_catalog: [
+          {
+            id: "l-sparse",
+            common_name: "Unenriched Plant",
+            scientific_name: "Plantus example",
+            taxonomy: { genus: "Plantus", specific_epithet: "example" },
+            care: {},
+            traits: { category: "Flowers", difficulty: "Easy" },
+            image_key: "marigold",
+            image_attribution: {},
+            publication_status: "published",
+            created_at: "2026-12-02T00:00:00Z",
+            updated_at: "2026-12-02T00:00:00Z",
+          },
+        ],
+      });
+
+      const [plant] = await createSupabasePlantCatalogRepo(client).listPublished();
+
+      expect(plant).toMatchObject({
+        id: "l-sparse",
+        name: "Unenriched Plant",
+        latin: "Plantus example",
+        category: "Flowers",
+        difficulty: "Easy",
+      });
+      expect(plant?.sunlight).toBeUndefined();
+      expect(plant?.waterNeed).toBeUndefined();
+      expect(plant?.waterEveryDays).toBeUndefined();
+      expect(plant?.fertilizeEveryDays).toBeUndefined();
+      expect(plant?.care?.watering).toBeUndefined();
+      expect(plant?.care?.soil).toBeUndefined();
     });
   });
 
@@ -224,18 +335,37 @@ describe("Supabase garden repository", () => {
   });
 
   it("stores optional task fields as empty values rather than dropping the task", async () => {
-    const task: Task = { id: "t1", title: "Water basil", type: "water", due: "2026-11-13", done: false };
+    const task: Task = {
+      id: "t1",
+      title: "Water basil",
+      type: "water",
+      due: "2026-11-13",
+      done: false,
+    };
     const { client, requests } = createTestClient();
     await createSupabaseGardenRepo(client).saveTasks("user-1", [task]);
 
     expect(requests[0]?.body).toEqual([
-      { user_id: "user-1", id: "t1", title: "Water basil", type: "water", due: "2026-11-13", time: null, image_key: null, plant_id: null, done: false },
+      {
+        user_id: "user-1",
+        id: "t1",
+        title: "Water basil",
+        type: "water",
+        due: "2026-11-13",
+        time: null,
+        image_key: null,
+        plant_id: null,
+        done: false,
+      },
     ]);
   });
 
   it("moves a preview-mode garden on this device into the account on first load", async () => {
     const userId = `migration-${crypto.randomUUID()}`;
-    window.localStorage.setItem(`sowistry:garden:${userId}`, JSON.stringify({ plants: [basil], tasks: [], profile: null }));
+    window.localStorage.setItem(
+      `sowistry:garden:${userId}`,
+      JSON.stringify({ plants: [basil], tasks: [], profile: null }),
+    );
     const { client, requests } = createTestClient();
     try {
       const garden = await createSupabaseGardenRepo(client).load(userId);
@@ -257,7 +387,9 @@ describe("Supabase garden repository", () => {
 describe("Supabase newsletter sign-ups", () => {
   it("adds the email to the list", async () => {
     const { client, requests } = createTestClient();
-    await expect(createSupabaseNewsletterRepo(client).subscribe("grow@example.com")).resolves.toBe("subscribed");
+    await expect(createSupabaseNewsletterRepo(client).subscribe("grow@example.com")).resolves.toBe(
+      "subscribed",
+    );
     expect(requests[0]?.url.pathname).toBe("/rest/v1/newsletter_subscribers");
     expect(requests[0]?.body).toEqual({ email: "grow@example.com" });
   });
