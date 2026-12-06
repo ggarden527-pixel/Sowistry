@@ -1,10 +1,10 @@
 # Sowistry roadmap
 
 ## Expand the plant library
-- [ ] Add 60 core vegetables, herbs, fruits, houseplants and flowers with stable IDs
-- [ ] Keep all new care and image records explicitly unverified until sourced
-- [ ] Preserve the original 12 records and every user's plants and personal schedules
-- [ ] Verify catalog counts, public browsing, search and add-to-garden behavior
+- [x] Add 60 core vegetables, herbs, fruits, houseplants and flowers with stable IDs
+- [x] Keep all new care and image records explicitly unverified until sourced
+- [x] Preserve the original 12 records and every user's plants and personal schedules
+- [x] Verify catalog counts, public browsing, search and add-to-garden behavior
 
 ## Persistent plant catalog
 - [x] Add taxonomy, care, image attribution, sources and verification records; seed the existing 12 stable IDs

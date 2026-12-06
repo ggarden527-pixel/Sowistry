@@ -428,6 +428,12 @@ function LibraryPage() {
         )}
       </div>
 
+      {!catalogLoading && !catalogError && libraryPlants.length > 0 && (
+        <p className="mb-5 text-sm text-muted-foreground" role="status">
+          Showing {list.length} of {libraryPlants.length} plants
+        </p>
+      )}
+
       {catalogLoading && (
         <p role="status" className="py-16 text-center text-sm text-muted-foreground">
           Loading plant records…
