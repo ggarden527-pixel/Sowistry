@@ -4,7 +4,7 @@ const rows = LIBRARY_ADDITIONS.map((plant) => ({
   taxonomy: { alternate_names: plant.alternateNames, family: plant.family, genus: plant.genus, specific_epithet: plant.specificEpithet, native_region: plant.nativeRegion },
   care: { blurb: plant.blurb, fertilize_reminder_days: plant.fertilizeEveryDays, season: plant.season, sunlight: plant.sunlight, sunlight_summary: plant.sunlightSummary, water_need: plant.waterNeed, water_reminder_days: plant.waterEveryDays, watering_summary: plant.wateringSummary },
   traits: { category: plant.category, difficulty: plant.difficulty, edible: plant.edible, environment: plant.environment, flowering: plant.flowering, growth_habit: plant.growthHabit, mature_size: plant.matureSize, plant_type: plant.plantType },
-  image_key: "", image_attribution: plant.imageAttribution,
+  image_key: "", image_attribution: { ...plant.imageAttribution, verification_status: plant.imageAttribution?.verificationStatus },
 }));
 const batch = Number(process.argv[2]);
 if (!Number.isInteger(batch) || batch < 1 || batch > 6) throw new Error("Choose batch 1–6");
