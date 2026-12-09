@@ -27,6 +27,8 @@ interface MainPlantInput {
   flowering?: boolean;
 }
 
+const GENERATED_IMAGES: Record<string, string> = {"l13": "potato", "l14": "carrot", "l17": "cucumber", "l23": "broccoli", "l30": "mint", "l31": "parsley", "l32": "cilantro", "l34": "thyme", "l42": "apple", "l47": "lemon", "l49": "blueberry", "l50": "raspberry", "l52": "peace-lily", "l53": "spider-plant", "l54": "zz-plant", "l58": "aloe-vera", "l63": "rose", "l64": "sunflower", "l65": "tulip", "l68": "dahlia"};
+
 function mainPlant(input: MainPlantInput): LibraryPlant {
   const edible = ["Vegetables", "Herbs", "Fruits"].includes(input.category);
   const verificationNotes =
@@ -35,13 +37,20 @@ function mainPlant(input: MainPlantInput): LibraryPlant {
     ...input,
     flowering: input.flowering ?? true,
     edible,
-    imageKey: "",
-    imageAttribution: {
-      origin: "placeholder",
-      credit: "Sowistry neutral plant placeholder",
-      verificationStatus: "unverified",
-      notes: "No species-specific image has been sourced; a neutral placeholder is shown instead of an unrelated plant photo.",
-    },
+    imageKey: GENERATED_IMAGES[input.id] ?? "",
+    imageAttribution: GENERATED_IMAGES[input.id]
+      ? {
+          origin: "generated",
+          credit: "AI-generated illustrative image for Sowistry",
+          verificationStatus: "unverified",
+          notes: "Illustrative AI-generated image of this species; awaiting botanical review.",
+        }
+      : {
+          origin: "placeholder",
+          credit: "Sowistry neutral plant placeholder",
+          verificationStatus: "unverified",
+          notes: "No species-specific image has been sourced; a neutral placeholder is shown instead of an unrelated plant photo.",
+        },
     sources: [
       {
         id: `${input.id}:import`,

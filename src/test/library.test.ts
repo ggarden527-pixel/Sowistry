@@ -1,3 +1,4 @@
+import { plantImageKeys } from "@/lib/plant-images";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -93,7 +94,7 @@ describe("central plant library", () => {
       ]);
       expect(plant.verifications?.every((entry) => entry.status === "unverified")).toBe(true);
       expect(plant.imageAttribution?.verificationStatus).toBe("unverified");
-      expect(plant.imageKey).toBe("");
+      if (plant.imageKey) expect(plantImageKeys).toContain(plant.imageKey);
     }
   });
 
