@@ -27,7 +27,7 @@ interface MainPlantInput {
   flowering?: boolean;
 }
 
-const GENERATED_IMAGES: Record<string, string> = {"l13": "potato", "l14": "carrot", "l17": "cucumber", "l23": "broccoli", "l30": "mint", "l31": "parsley", "l32": "cilantro", "l34": "thyme", "l42": "apple", "l47": "lemon", "l49": "blueberry", "l50": "raspberry", "l52": "peace-lily", "l53": "spider-plant", "l54": "zz-plant", "l58": "aloe-vera", "l63": "rose", "l64": "sunflower", "l65": "tulip", "l68": "dahlia"};
+const GENERATED_IMAGES: Record<string, string> = {"l13": "potato", "l14": "carrot", "l17": "cucumber", "l23": "broccoli", "l30": "mint", "l31": "parsley", "l32": "cilantro", "l34": "thyme", "l42": "apple", "l47": "lemon", "l49": "blueberry", "l50": "raspberry", "l52": "peace-lily", "l53": "spider-plant", "l54": "zz-plant", "l58": "aloe-vera", "l63": "rose", "l64": "sunflower", "l65": "tulip", "l68": "dahlia", "l15": "onion", "l16": "garlic", "l18": "zucchini", "l19": "pumpkin", "l20": "sweet-corn", "l21": "garden-pea", "l22": "green-bean", "l24": "cauliflower", "l25": "cabbage", "l26": "spinach", "l27": "kale", "l28": "radish", "l29": "beetroot", "l33": "chives", "l35": "oregano", "l36": "dill", "l37": "sage", "l38": "lemon-balm", "l39": "tarragon", "l40": "fennel", "l41": "bay-laurel", "l43": "pear", "l44": "peach", "l45": "plum", "l46": "sweet-cherry", "l48": "orange", "l51": "grape", "l55": "chinese-evergreen", "l56": "rubber-plant", "l57": "philodendron", "l59": "jade-plant", "l60": "boston-fern", "l61": "areca-palm", "l62": "african-violet", "l66": "daffodil", "l67": "peony", "l69": "geranium", "l70": "petunia", "l71": "zinnia", "l72": "cosmos"};
 
 function mainPlant(input: MainPlantInput): LibraryPlant {
   const edible = ["Vegetables", "Herbs", "Fruits"].includes(input.category);
