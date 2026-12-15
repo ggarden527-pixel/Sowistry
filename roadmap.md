@@ -1,5 +1,8 @@
 # Sowistry roadmap
 
+## Plant-care follow-up
+- [ ] Add a quick fertilizing action that saves the care date and closes its due task
+
 ## Expand the plant library
 - [x] Add 60 core vegetables, herbs, fruits, houseplants and flowers with stable IDs
 - [x] Keep all new care and image records explicitly unverified until sourced
