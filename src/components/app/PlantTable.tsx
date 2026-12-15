@@ -1,8 +1,9 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Droplets, Search, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Droplets, Flower2, Search, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { agoLabel, daysFrom, getToday, relativeDayLabel } from "@/lib/dates";
 import { useGarden } from "@/lib/garden-store";
 import {
@@ -20,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { HealthBadge, PlantThumb, SunMeter } from "./bits";
 
 export function PlantTable({ pageSize = 5, initialQuery = "", showLocation = false, allowDelete = false }: { pageSize?: number; initialQuery?: string; showLocation?: boolean; allowDelete?: boolean }) {
-  const { plants, waterPlant, removePlant } = useGarden();
+  const { plants, waterPlant, fertilizePlant, removePlant } = useGarden();
   const [query, setQuery] = useState(initialQuery);
   const [health, setHealth] = useState<Health | "all">("all");
   const [sunlight, setSunlight] = useState<Sunlight | "all">("all");
@@ -143,6 +144,7 @@ export function PlantTable({ pageSize = 5, initialQuery = "", showLocation = fal
                 const w = daysUntilWatering(p, today);
                 const f = daysUntilFertilizing(p, today);
                 const lastAgo = daysFrom(p.lastWatered, today);
+                const fertilizedToday = daysFrom(p.lastFertilized, today) === 0;
                 return (
                   <tr key={p.id} className="transition-colors hover:bg-background/70">
                     <td className="w-full min-w-[7rem] px-3 py-4 @lg:px-5">
@@ -184,18 +186,35 @@ export function PlantTable({ pageSize = 5, initialQuery = "", showLocation = fal
                     </td>
                     <td className="px-3 py-4 @lg:px-4">
                       <div className="flex flex-col items-end gap-1.5 @md:flex-row @md:justify-end">
-                        <button
+                        <Button
                           type="button"
                           onClick={() => {
                             waterPlant(p.id);
                             toast.success(`${p.name} watered`, { description: "Next reminder rescheduled." });
                           }}
                           disabled={lastAgo === 0}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-water-soft px-3 text-xs font-semibold text-water transition hover:brightness-95 disabled:opacity-40"
+                          variant="soft"
+                          size="sm"
+                          className="h-9 gap-1.5 rounded-lg bg-water-soft px-3 text-xs font-semibold text-water hover:brightness-95 disabled:opacity-40"
                           aria-label={`Mark ${p.name} as watered`}
                         >
                           <Droplets className="h-3.5 w-3.5" /> <span className="hidden @md:inline">{lastAgo === 0 ? "Watered" : "Water"}</span>
-                        </button>
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            fertilizePlant(p.id);
+                            toast.success(`${p.name} fertilized`, { description: "Next feeding reminder rescheduled." });
+                          }}
+                          disabled={fertilizedToday}
+                          variant="soft"
+                          size="sm"
+                          className="h-9 gap-1.5 rounded-lg bg-accent px-3 text-xs font-semibold text-primary hover:brightness-95 disabled:opacity-40"
+                          aria-label={`Mark ${p.name} as fertilized`}
+                          title={`Mark ${p.name} as fertilized`}
+                        >
+                          <Flower2 className="h-3.5 w-3.5" /> <span className="hidden @md:inline">{fertilizedToday ? "Fed" : "Feed"}</span>
+                        </Button>
                         {allowDelete && (
                           <button
                             type="button"

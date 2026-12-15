@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { gardenHealthScore, needsWater, type Plant } from "@/lib/inventory";
-import { groupTasks, type Task } from "@/lib/tasks";
+import { completeDueCareTasks, groupTasks, type Task } from "@/lib/tasks";
 
 const today = new Date(2026, 10, 12);
 const plant = (over: Partial<Plant>): Plant => ({
@@ -35,5 +35,24 @@ describe("task calendar groups", () => {
     expect(g.today.map((t) => t.id)).toEqual(["now"]);
     expect(g.tomorrow.map((t) => t.id)).toEqual(["tmr"]);
     expect(g.upcoming.map((t) => t.id)).toEqual(["soon"]);
+  });
+});
+
+describe("plant care task completion", () => {
+  it("completes only due fertilizer tasks tied to the plant", () => {
+    const tasks: Task[] = [
+      { id: "linked", title: "Feed the basil", type: "fertilize", due: "2026-11-11", plantId: "p", done: false },
+      { id: "named", title: "Fertilize basil", type: "fertilize", due: "2026-11-12", done: false },
+      { id: "other-plant", title: "Fertilize basil", type: "fertilize", due: "2026-11-12", plantId: "another-plant", done: false },
+      { id: "future", title: "Fertilize basil", type: "fertilize", due: "2026-11-13", done: false },
+      { id: "done", title: "Fertilize basil", type: "fertilize", due: "2026-11-12", done: true },
+      { id: "water", title: "Water basil", type: "water", due: "2026-11-12", done: false },
+    ];
+
+    const completed = completeDueCareTasks(tasks, "p", "Basil", "fertilize", "2026-11-12");
+
+    expect(completed.map((task) => task.id)).toEqual(["linked", "named"]);
+    expect(completed.every((task) => task.done)).toBe(true);
+    expect(tasks.find((task) => task.id === "linked")?.done).toBe(false);
   });
 });

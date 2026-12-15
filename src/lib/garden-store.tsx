@@ -6,7 +6,7 @@ import { seedPlants, seedTasks } from "./data";
 import { getToday, toISO } from "./dates";
 import type { Plant } from "./inventory";
 import { gardenRepo, type Profile } from "./repo";
-import type { Task } from "./tasks";
+import { completeDueCareTasks, type Task } from "./tasks";
 
 /** What the app shows and edits as "settings": the saved profile plus the account's name and email. */
 export interface Settings {
@@ -40,6 +40,7 @@ interface GardenState {
   addPlant: (p: Omit<Plant, "id">) => void;
   removePlant: (id: string) => void;
   waterPlant: (id: string) => void;
+  fertilizePlant: (id: string) => void;
   toggleTask: (id: string) => void;
   addTask: (t: Omit<Task, "id" | "done">) => void;
   updateSettings: (s: Partial<Settings>) => void;
@@ -134,11 +135,8 @@ export function GardenProvider({ children }: { children: ReactNode }) {
       const todayISO = toISO(getToday());
       const plant = latest.current.plants.find((p) => p.id === id);
       if (!plant) return;
-      const keyword = plant.name.split(" ")[0] ?? plant.name;
       const watered = { ...plant, lastWatered: todayISO };
-      const closed = latest.current.tasks
-        .filter((t) => t.type === "water" && !t.done && t.due <= todayISO && (t.plantId === id || t.title.includes(keyword)))
-        .map((t) => ({ ...t, done: true }));
+      const closed = completeDueCareTasks(latest.current.tasks, id, plant.name, "water", todayISO);
       setPlants((prev) => prev.map((p) => (p.id === id ? watered : p)));
       if (closed.length) {
         const ids = new Set(closed.map((t) => t.id));
@@ -146,6 +144,25 @@ export function GardenProvider({ children }: { children: ReactNode }) {
         persist(gardenRepo.saveTasks(userId, closed));
       }
       persist(gardenRepo.savePlants(userId, [watered]));
+    },
+    [userId, persist],
+  );
+
+  const fertilizePlant = useCallback(
+    (id: string) => {
+      if (!userId) return;
+      const todayISO = toISO(getToday());
+      const plant = latest.current.plants.find((p) => p.id === id);
+      if (!plant) return;
+      const fertilized = { ...plant, lastFertilized: todayISO };
+      const closed = completeDueCareTasks(latest.current.tasks, id, plant.name, "fertilize", todayISO);
+      setPlants((prev) => prev.map((p) => (p.id === id ? fertilized : p)));
+      if (closed.length) {
+        const ids = new Set(closed.map((task) => task.id));
+        setTasks((prev) => prev.map((task) => (ids.has(task.id) ? { ...task, done: true } : task)));
+        persist(gardenRepo.saveTasks(userId, closed));
+      }
+      persist(gardenRepo.savePlants(userId, [fertilized]));
     },
     [userId, persist],
   );
@@ -218,6 +235,7 @@ export function GardenProvider({ children }: { children: ReactNode }) {
       addPlant,
       removePlant,
       waterPlant,
+      fertilizePlant,
       toggleTask,
       addTask,
       updateSettings,
@@ -225,7 +243,7 @@ export function GardenProvider({ children }: { children: ReactNode }) {
       addPlantOpen,
       setAddPlantOpen,
     }),
-    [userId, loadedFor, plants, tasks, settings, addPlant, removePlant, waterPlant, toggleTask, addTask, updateSettings, loadSampleGarden, addPlantOpen],
+    [userId, loadedFor, plants, tasks, settings, addPlant, removePlant, waterPlant, fertilizePlant, toggleTask, addTask, updateSettings, loadSampleGarden, addPlantOpen],
   );
 
   return <GardenContext.Provider value={value}>{children}</GardenContext.Provider>;
